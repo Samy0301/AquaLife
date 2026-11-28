@@ -9,6 +9,6 @@ ALTER TABLE Comentar
 
 
 ALTER TABLE Comentar
-  ADD CONSTRAINT fk_comentar_padre_publicacionn
+  ADD CONSTRAINT fk_comentar_padre_publicacion
   FOREIGN KEY (IDC_Padre, IDPub)
   REFERENCES Comentar (IDC, IDPub)
