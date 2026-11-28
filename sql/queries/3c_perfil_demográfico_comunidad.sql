@@ -9,4 +9,4 @@ FROM (
     FROM Usuario
 ) AS t
 GROUP BY rango
-ORDER BY rango
+ORDER BY rango;

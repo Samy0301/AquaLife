@@ -8,4 +8,4 @@ FROM Publicacion p
 JOIN Usuario u ON u.IDU = p.IDU
 LEFT JOIN Reaccionar r ON r.IDpub = p.IDpub
 GROUP BY p.IDpub
-ORDER BY total_reacciones DESC
+ORDER BY total_reacciones DESC;

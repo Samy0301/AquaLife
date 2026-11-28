@@ -1,0 +1,90 @@
+
+\subsection*{4.C. Comparación de los modelos de datos para conversaciones en comentarios}
+
+\subsubsection*{4.C.1. Implementación en el modelo relacional (MySQL)}
+
+Para permitir conversaciones entre usuarios dentro de los comentarios de una publicación, se modificó la tabla \texttt{Comentar} de la base de datos relacional. Se incorporó el atributo \texttt{IDC}, como identificador único de cada comentario, y el atributo \texttt{IDC\_Padre}, que permite establecer una referencia al comentario al que se responde.
+
+Además, se estableció una restricción de clave foránea autorreferenciada que garantiza que el comentario padre pertenezca a la misma publicación que el comentario hijo.
+
+Para comprobar el funcionamiento de esta estructura se insertó una conversación de prueba compuesta por 22 comentarios: uno inicial y 21 respuestas distribuidas en distintos niveles y ramas.
+
+La recuperación de una conversación completa a partir de su comentario inicial se realizó mediante una consulta recursiva utilizando \texttt{WITH RECURSIVE}. Esta consulta parte del comentario indicado y va incorporando sucesivamente aquellos comentarios cuyo \texttt{IDC\_Padre} coincide con el identificador de un comentario ya encontrado.
+
+**Ventajas:**
+\begin{itemize}
+    \item Se integra directamente con la estructura relacional existente.
+    \item Mantiene la integridad referencial mediante claves primarias y foráneas.
+    \item Permite recuperar conversaciones completas mediante consultas recursivas.
+    \item No requiere incorporar un sistema de almacenamiento adicional.
+\end{itemize}
+
+**Desventajas:**
+\begin{itemize}
+    \item La recuperación de conversaciones requiere consultas recursivas, cuya complejidad puede aumentar al crecer la cantidad de comentarios y la profundidad de las respuestas.
+    \item Las relaciones entre comentarios se representan mediante identificadores y claves foráneas, por lo que su recorrido requiere operaciones adicionales.
+    \item Las consultas que involucran varias relaciones pueden resultar menos intuitivas a medida que aumenta la complejidad de la estructura.
+\end{itemize}
+
+\subsubsection*{4.C.2. Implementación en el modelo orientado a grafos (Neo4j)}
+
+Para representar la misma estructura en Neo4j se crearon nodos de tipo \texttt{Comentario}, \texttt{Usuario} y \texttt{Publicacion}. Cada comentario conserva su identificador original (\texttt{IDC}), lo que permite mantener la correspondencia con los registros de MySQL.
+
+Los nodos se conectaron mediante las siguientes relaciones:
+
+\begin{itemize}
+    \item \texttt{ESCRIBIO}: conecta un usuario con los comentarios que ha escrito.
+    \item \texttt{EN}: conecta un comentario con la publicación a la que pertenece.
+    \item \texttt{RESPONDE\_A}: conecta un comentario con el comentario al que responde.
+\end{itemize}
+
+De esta forma, las conversaciones quedan representadas como estructuras de nodos conectados directamente. Para obtener una conversación completa se utilizó una consulta en Cypher con una longitud de recorrido variable, partiendo del comentario inicial y recorriendo las relaciones correspondientes a sus respuestas.
+
+**Ventajas:**
+\begin{itemize}
+    \item Las relaciones entre comentarios se representan explícitamente mediante conexiones entre nodos.
+    \item El recorrido de conversaciones y sus diferentes niveles resulta natural dentro del modelo.
+    \item Facilita la incorporación de consultas más complejas sobre las relaciones entre usuarios, comentarios y publicaciones.
+    \item Permite explorar estructuras de conversación sin depender de múltiples operaciones de unión entre tablas.
+\end{itemize}
+
+**Desventajas:**
+\begin{itemize}
+    \item Requiere mantener una base de datos adicional y gestionar la comunicación entre MySQL y Neo4j.
+    \item La migración y sincronización de los datos entre ambos sistemas introduce complejidad adicional.
+    \item Para una aplicación cuyo resto de información ya se encuentra en un modelo relacional, incorporar Neo4j únicamente para gestionar comentarios puede aumentar los costos de mantenimiento.
+\end{itemize}
+
+\subsubsection*{4.C.3. Comparación experimental}
+
+Para comparar el rendimiento de ambas implementaciones se ejecutaron las consultas encargadas de recuperar una conversación completa en 30 repeticiones. Se midió el tiempo promedio de ejecución de cada una.
+
+Los resultados obtenidos fueron los siguientes:
+
+\begin{center}
+\begin{tabular}{|l|c|}
+\hline
+\textbf{Modelo de datos} & \textbf{Tiempo promedio} \\
+\hline
+MySQL & 0.9 ms \\
+\hline
+Neo4j & 5 ms \\
+\hline
+\end{tabular}
+\end{center}
+
+En las pruebas realizadas, MySQL obtuvo un tiempo promedio de 0.9 ms, mientras que Neo4j registró 5 ms. Por tanto, en este experimento, la consulta relacional fue aproximadamente 5.56 veces más rápida.
+
+También se comprobó que ambas implementaciones devolvían resultados equivalentes en los campos comparados: identificador del comentario (\texttt{IDC}), identificador del comentario padre (\texttt{IDC\_Padre}) y nivel dentro de la conversación.
+
+Es importante señalar que estos resultados corresponden a las condiciones concretas de las pruebas realizadas y no permiten afirmar que un modelo será siempre más rápido que el otro. El rendimiento puede variar según el volumen de información, la estructura de las consultas y las condiciones de ejecución.
+
+\subsubsection*{4.C.4. Conclusiones}
+
+Ambos modelos permiten representar y recuperar conversaciones entre usuarios dentro de los comentarios de una publicación, pero presentan diferencias en la forma de gestionar las relaciones.
+
+MySQL ofrece una solución adecuada porque permite conservar la estructura existente de la aplicación, mantener la integridad de los datos y recuperar conversaciones mediante consultas recursivas. Además, en las pruebas realizadas presentó un menor tiempo promedio de ejecución.
+
+Por su parte, Neo4j proporciona una representación más natural de las relaciones entre comentarios, usuarios y publicaciones. Su principal ventaja aparece cuando se necesita recorrer y analizar estructuras de relaciones más complejas.
+
+En conclusión, para este caso particular, donde la aplicación ya utiliza MySQL y las pruebas realizadas muestran un mejor rendimiento de esta implementación, resulta razonable mantener el modelo relacional. No obstante, Neo4j constituye una alternativa interesante cuando el análisis de relaciones y recorridos entre entidades adquiere mayor importancia dentro del sistema.
