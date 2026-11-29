@@ -5,10 +5,10 @@ ALTER TABLE Comentar
   DROP PRIMARY KEY,
   ADD COLUMN IDC INT NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST,
   ADD COLUMN IDC_Padre INT NULL AFTER IDC,
-  ADD CONSTRAINT uq_comentar_idc_idpubb UNIQUE (IDC, IDPub);
+  ADD CONSTRAINT uq_comentar_idc_idpub UNIQUE (IDC, IDPub);
 
 
 ALTER TABLE Comentar
-  ADD CONSTRAINT fk_comentar_padre_publicacionn
+  ADD CONSTRAINT fk_comentar_padre_publicacion
   FOREIGN KEY (IDC_Padre, IDPub)
-  REFERENCES Comentar (IDC, IDPub)
+  REFERENCES Comentar (IDC, IDPub);

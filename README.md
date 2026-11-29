@@ -21,7 +21,7 @@ Panel de control en Streamlit sobre la base de datos AquaLife (MySQL).
 │   └── triggers/           # Trigger de auditoría de precios (3f)
 ├── nosql/
 │   ├── mongo               # Tarea 5
-│   └── neo4j               # Tarea 4b
+│   └── neo4j               # Tarea 4b, archivo_auxiliar_comparativo
 ├── docs/                   # MERX, informe técnico (Tarea 4c, Tarea 5 justificacion), orientacion
 ├── requirements.txt
 └── .env.example

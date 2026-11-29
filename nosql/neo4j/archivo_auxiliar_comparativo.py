@@ -1,0 +1,60 @@
+import time
+import statistics
+from neo4j import GraphDatabase
+import mysql.connector
+from tarea4b import obtener_hilo
+from streamlit_app.db import MYSQL_CONFIG, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+
+IDC_RAIZ = 1101434     
+N = 30         # repeticiones medidas
+
+SQL_HILO = """
+WITH RECURSIVE Conversacion AS (
+    SELECT *, 0 AS Nivel FROM Comentar WHERE IDC = %s
+    UNION ALL
+    SELECT c.*, conv.Nivel + 1
+    FROM Comentar c
+    INNER JOIN Conversacion conv ON c.IDC_Padre = conv.IDC
+)
+SELECT * FROM Conversacion ORDER BY Nivel, IDC
+"""
+
+
+
+def medir(func, *args):
+    tiempos = []
+    for _ in range(N):
+        t0 = time.perf_counter()
+        func(*args)
+        tiempos.append((time.perf_counter() - t0) * 1000)
+    return tiempos
+
+
+
+conn = mysql.connector.connect(**MYSQL_CONFIG)
+cur = conn.cursor(dictionary=True)
+driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
+sesion = driver.session()
+
+def hilo_mysql(idc):
+    cur.execute(SQL_HILO, (idc,))
+    return cur.fetchall()
+
+
+for nombre, f in [("MySQL", hilo_mysql), ("Neo4j", obtener_hilo)]:
+    t = medir(f, IDC_RAIZ)
+    print(f"{nombre}: media={statistics.mean(t):.2f} ms  "
+          f"mediana={statistics.median(t):.2f} ms  "
+          f"min={min(t):.2f}  max={max(t):.2f}  "
+          f"desv={statistics.stdev(t):.2f}")
+
+
+# Comprobación de que ambos devuelven lo mismo
+a = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in hilo_mysql(IDC_RAIZ)]
+b = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in obtener_hilo(IDC_RAIZ)]
+print("Resultados iguales:", a == b)
+
+sesion.close()
+driver.close()
+cur.close()
+conn.close()
