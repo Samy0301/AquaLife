@@ -86,10 +86,10 @@ def filas_especie():
 
     return [
         (idp, namecien, namecom, sustrato, categ, horas, litros,
-         tipos.get(id_ta, "Sin definir"), temps.get(id_t, "Sin definir"),
-         cuidados_map.get(id_ce, "Sin definir"))
+            tipos.get(id_ta, "Sin definir"), temps.get(id_t, "Sin definir"),
+            cuidados_map.get(id_ce, "Sin definir"))
         for (idp, namecien, namecom, sustrato, categ, horas, litros,
-             id_ta, id_t, id_ce) in generadas
+                id_ta, id_t, id_ce) in generadas
     ]
 
 def generar_min_max(a,b):
@@ -98,8 +98,8 @@ def generar_min_max(a,b):
     val2 = abs(b-val1) 
 
     if val1!=val2:
-         val1 = val1-1 if val1-1>a else a
-         val2 = val2+1 if val2+1<b else b
+        val1 = val1-1 if val1-1>a else a
+        val2 = val2+1 if val2+1<b else b
     
     return min(val2,val1),max(val1,val2) 
 
@@ -115,8 +115,8 @@ def obtener_documentos_especie(db,id_especie):
     Estructura devuelta (dict):
         ficha (campos de la Ficha de Especie)
         + "documentosSecundarios": lista con los secundarios embebidos y los
-          referenciados, cada uno con "almacenamiento" = "embebido" o
-          "referenciado", ordenados por tipo y fecha
+        referenciados, cada uno con "almacenamiento" = "embebido" o
+        "referenciado", ordenados por tipo y fecha
         + "resumenSecundarios": {tipo: cantidad}
         + "totalDocumentosSecundarios": cantidad total
 
@@ -161,7 +161,7 @@ def insertar(fichas,secundarios):
     # eliminar todos los doc anteriores para reinsertarlos
     fichas.delete_many({})
     secundarios.delete_many({})
-      # consulta para retornar los filas y columnas necesarios 
+    # consulta para retornar los filas y columnas necesarios 
     tabla_especie = filas_especie()
 
     niveles_de_cuidado = ['Facil',"Medio","Dificil","Muy Dificil"]

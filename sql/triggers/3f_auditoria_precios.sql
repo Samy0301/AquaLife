@@ -25,16 +25,16 @@ BEGIN
     IF NOT (OLD.Precio <=> NEW.Precio) THEN
         INSERT INTO Historial_Precios
             (IDProd, PrecioAnterior, PrecioNuevo, PorcentajeCambio,
-             FechaCambio, HoraCambio, Usuario)
+            FechaCambio, HoraCambio, Usuario)
         VALUES
             (NEW.IDProd,
-             OLD.Precio,
-             NEW.Precio,
+            OLD.Precio,
+            NEW.Precio,
              -- (nuevo - anterior) / anterior * 100; si el anterior era 0 no hay %
              IF(OLD.Precio = 0, NULL, ROUND((NEW.Precio - OLD.Precio) / OLD.Precio * 100, 2)),
-             CURDATE(),
-             CURTIME(),
-             USER());
+            CURDATE(),
+            CURTIME(),
+            USER());
     END IF;
 END$$
 DELIMITER ;

@@ -44,9 +44,9 @@ def hilo_mysql(idc):
 for nombre, f in [("MySQL", hilo_mysql), ("Neo4j", obtener_hilo)]:
     t = medir(f, IDC_RAIZ)
     print(f"{nombre}: media={statistics.mean(t):.2f} ms  "
-          f"mediana={statistics.median(t):.2f} ms  "
-          f"min={min(t):.2f}  max={max(t):.2f}  "
-          f"desv={statistics.stdev(t):.2f}")
+            f"mediana={statistics.median(t):.2f} ms  "
+            f"min={min(t):.2f}  max={max(t):.2f}  "
+            f"desv={statistics.stdev(t):.2f}")
 
 
 # Comprobación de que ambos devuelven lo mismo

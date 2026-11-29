@@ -13,27 +13,27 @@ total_tipo AS (
 ),
 por_especie AS (
     SELECT IDTA, IDProd, NombreComun, COUNT(*) AS n,
-           RANK() OVER (PARTITION BY IDTA ORDER BY COUNT(*) DESC) AS rk
+        RANK() OVER (PARTITION BY IDTA ORDER BY COUNT(*) DESC) AS rk
     FROM contrib
     GROUP BY IDTA, IDProd, NombreComun
 ),
 por_categoria AS (
     SELECT IDTA, Categoria, COUNT(*) AS n,
-           RANK() OVER (PARTITION BY IDTA ORDER BY COUNT(*) DESC) AS rk
+        RANK() OVER (PARTITION BY IDTA ORDER BY COUNT(*) DESC) AS rk
     FROM contrib
     GROUP BY IDTA, Categoria
 ),
 top_especie AS (
     SELECT IDTA,
-           GROUP_CONCAT(NombreComun ORDER BY NombreComun SEPARATOR ', ') AS Especies,
-           MAX(n) AS Contribuciones
+        GROUP_CONCAT(NombreComun ORDER BY NombreComun SEPARATOR ', ') AS Especies,
+        MAX(n) AS Contribuciones
     FROM por_especie WHERE rk = 1
     GROUP BY IDTA
 ),
 top_categoria AS (
     SELECT IDTA,
-           GROUP_CONCAT(Categoria ORDER BY Categoria SEPARATOR ', ') AS Categorias,
-           MAX(n) AS Contribuciones
+        GROUP_CONCAT(Categoria ORDER BY Categoria SEPARATOR ', ') AS Categorias,
+        MAX(n) AS Contribuciones
     FROM por_categoria WHERE rk = 1
     GROUP BY IDTA
 )

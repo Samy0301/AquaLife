@@ -79,7 +79,7 @@ def get_conexion():
         return get_mysql()
 
 
-# consultas SQL
+#  consultas SQL
 def run_query(sql, params=None):
     """SELECT → lista de diccionarios."""
     conn = get_conexion()
@@ -107,7 +107,7 @@ def execute(sql, params=None):
     try:
         cur.execute(sql, params or ())
         conn.commit()
-        return cur.rowcount
+        return cur.rowcount  # cuenta las filas que se editaron 
     except Error as e:
         conn.rollback()
         st.error(f"Error en operación: {e}")
@@ -164,7 +164,7 @@ def ejecutar_archivo_sql(ruta_relativa):
         cur.close()
 
 
-# ------------------------------------- procedure, tabla de auditoría y trigger
+# procedure, tabla de auditoría y trigger
 # Esos .sql usan DELIMITER, así que sacamos solo el CREATE que necesitamos.
 PATRON_PROCEDURE = r"CREATE\s+PROCEDURE.*?\bEND\b(?=\s*(?://|\$\$|;))"
 PATRON_TRIGGER = r"CREATE\s+TRIGGER.*?\bEND\b(?=\s*(?://|\$\$|;))"
@@ -203,7 +203,7 @@ def ensure_db_objects():
     return True
 
 
-# ------------------------------------------------- módulos .py del repositorio
+# módulos .py del repositorio
 def importar_modulo(nombre):
     """Importa p. ej. 'nosql.mongo.tarea5'. Devuelve None si no existe."""
     if str(repo_root) not in sys.path:

@@ -60,7 +60,7 @@ def cargar():
 
 
 def obtener_hilo(idc):
-   
+
     # Obtener un hilo interno mediante un IDC (Lista de dicts)
     
     query = """
