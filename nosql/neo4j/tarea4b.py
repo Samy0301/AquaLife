@@ -67,7 +67,7 @@ def cargar():
     
 
 
-def obtener_hilo(idc):
+def obtener_hilo(idc,session=None):
 
     # Obtener un hilo interno mediante un IDC (Lista de dicts)
     
@@ -79,6 +79,9 @@ def obtener_hilo(idc):
             c.comentario AS comentario, length(path) AS Nivel
         ORDER BY Nivel, IDC
     """
+    if session is not None:
+        return [dict(r) for r in session.run(query, idc=idc)]
+    
     with get_driver().session(default_access_mode=READ_ACCESS) as s:
         return [dict(r) for r in s.run(query, idc=idc)]
 

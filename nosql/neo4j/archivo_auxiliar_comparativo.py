@@ -1,8 +1,9 @@
 import time
 import statistics
 import mysql.connector
-from tarea4b import obtener_hilo
-from streamlit_app.db import MYSQL_CONFIG, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+from tarea4b import obtener_hilo, get_driver
+from streamlit_app.db import MYSQL_CONFIG
+from neo4j import READ_ACCESS
 
 IDC_RAIZ = 1101434     
 N = 30         # repeticiones medidas
@@ -33,17 +34,20 @@ def medir(func, *args):
         tiempos.append((time.perf_counter() - t0) * 1000)
     return tiempos
 
-
-
+neo_session = get_driver().session(default_access_mode=READ_ACCESS)
 conn = mysql.connector.connect(**MYSQL_CONFIG)
 cur = conn.cursor(dictionary=True)
+
+
+def hilo_neo4j(idc):
+    return obtener_hilo(idc, session=neo_session)
 
 def hilo_mysql(idc):
     cur.execute(SQL_HILO, (idc,))
     return cur.fetchall()
 
 
-for nombre, f in [("MySQL", hilo_mysql), ("Neo4j", obtener_hilo)]:
+for nombre, f in [("MySQL", hilo_mysql), ("Neo4j", hilo_neo4j)]:
     t = medir(f, IDC_RAIZ)
     print(f"{nombre}: media={statistics.mean(t):.2f} ms  "
             f"mediana={statistics.median(t):.2f} ms  "
@@ -53,9 +57,10 @@ for nombre, f in [("MySQL", hilo_mysql), ("Neo4j", obtener_hilo)]:
 
 # Comprobación de que ambos devuelven lo mismo
 a = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in hilo_mysql(IDC_RAIZ)]
-b = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in obtener_hilo(IDC_RAIZ)]
+b = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in hilo_neo4j(IDC_RAIZ)]
 print("Resultados iguales:", a == b)
 
 
 cur.close()
 conn.close()
+neo_session.close()
