@@ -10,7 +10,8 @@ Panel de control en Streamlit sobre la base de datos AquaLife (MySQL).
 │                           # Infraestructura (MySQL, MongoDB, Neo4j)
 ├── streamlit_app/          # Tarea 6
 │   ├── app.py              # Página principal (estado de conexión)
-│   ├── db.py               # Conexión y helpers SQL (run_query, execute, call_procedure)
+│   ├── db.py               # Conexión y helpers SQL (run_query, execute, call_procedure) 
+│   ├── ui.py               # Interfaz visual
 │   └── pages/              # Una página por funcionalidad 
 ├── sql/
 │   ├── queries/            # Consultas Tarea 3 (3a–3e - 3h-3i) (un .sql por consulta; las lee el selector)
