@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
-
+import importlib.util
+import sys
 import mysql.connector
 from mysql.connector import Error
 import pymongo
@@ -303,3 +304,26 @@ def dividir_sentencias_sql(sql: str) -> list[str]:
         if sin_coment.strip():
             resultado.append(s)
     return resultado
+
+def cargar_modulo_repo(mod_name: str, *partes_ruta: str):
+    """Carga un módulo .py del repositorio desde su ruta relativa sin repetir código."""
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+
+    candidatos = [
+        repo_root.joinpath(*partes_ruta),
+        Path.cwd().joinpath(*partes_ruta),
+        *[p.joinpath(*partes_ruta) for p in Path(__file__).resolve().parents],
+    ]
+    ruta = next((p for p in candidatos if p.is_file()), None)
+    if ruta is None:
+        return None
+
+    spec = importlib.util.spec_from_file_location(mod_name, ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo

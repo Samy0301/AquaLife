@@ -1,13 +1,11 @@
 import html
-import importlib.util
-import sys
-from pathlib import Path
-
+import re
 import pandas as pd
 import streamlit as st
 
 from db import (
     _get_live_connection,
+    cargar_modulo_repo,
     dividir_sentencias_sql,
     ensure_db_objects,
     execute,
@@ -15,31 +13,78 @@ from db import (
     repo_root,
     run_query,
 )
+from ui import aplicar_estilos, render_footer, render_hero, render_sidebar
+
+IG_CSS = """
+    .ig-post-header {
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.2);
+        border-radius: 14px;
+        padding: 0.95rem 1.2rem;
+        margin-bottom: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+    }
+    .ig-avatar {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0b4f6c, #17bebb);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.82rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ig-avatar-sm {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #1481ba, #17bebb);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.72rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ig-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.7rem;
+        padding: 0.45rem 0.2rem;
+    }
+    .ig-reply-wrap {
+        border-left: 2px solid rgba(128, 128, 128, 0.28);
+        padding-left: 0.9rem;
+    }
+    .ig-text {
+        font-size: 0.95rem;
+        line-height: 1.42;
+        margin: 0;
+    }
+    .ig-mention {
+        color: #1481ba;
+        font-weight: 600;
+    }
+"""
 
 
-def cargar_tarea4b():
-    """Carga nosql/neo4j/tarea4b.py asegurando repo_root en sys.path."""
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
-
-    mod_name = "nosql_neo4j_tarea4b"
-    if mod_name in sys.modules:
-        return sys.modules[mod_name]
-
-    candidatos = [
-        repo_root / "nosql" / "neo4j" / "tarea4b.py",
-        Path.cwd() / "nosql" / "neo4j" / "tarea4b.py",
-        *[p / "nosql" / "neo4j" / "tarea4b.py" for p in Path(__file__).resolve().parents],
-    ]
-    ruta = next((p for p in candidatos if p.is_file()), None)
-    if ruta is None:
+def parse_idpub(valor) -> int | None:
+    """Convierte a int aunque reciba una etiqueta tipo 'Publicación #1015 · ...'."""
+    if valor is None:
         return None
-
-    spec = importlib.util.spec_from_file_location(mod_name, ruta)
-    modulo = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = modulo
-    spec.loader.exec_module(modulo)
-    return modulo
+    if isinstance(valor, int):
+        return valor
+    texto = str(valor).strip()
+    if texto.isdigit():
+        return int(texto)
+    m = re.search(r"#(\d+)", texto)
+    return int(m.group(1)) if m else None
 
 
 def ejecutar_script_migracion(rel_path: str) -> None:
@@ -172,7 +217,7 @@ def ensure_neo4j_tiene_hilos() -> None:
             SELECT c.IDC
             FROM Comentar c
             WHERE c.IDC_Padre IS NULL
-            AND EXISTS (SELECT 1 FROM Comentar h WHERE h.IDC_Padre = c.IDC)
+              AND EXISTS (SELECT 1 FROM Comentar h WHERE h.IDC_Padre = c.IDC)
             ORDER BY c.IDC DESC
             LIMIT 5
             """
@@ -253,7 +298,7 @@ def toggle_hilo(root_idc: int) -> None:
 
 
 def al_cambiar_publicacion() -> None:
-    st.session_state["pub_fijada"] = st.session_state["selector_pub"]
+    st.session_state["pub_fijada"] = parse_idpub(st.session_state.get("selector_pub"))
     st.session_state["reply_to_id"] = None
 
 
@@ -304,106 +349,15 @@ st.set_page_config(
 )
 
 ensure_db_objects()
-
-# Estilos
-st.markdown(
-    """
-    <style>
-    .hero-box {
-        background: linear-gradient(135deg, #0b4f6c 0%, #1481ba 60%, #17bebb 100%);
-        padding: 1.4rem 1.8rem;
-        border-radius: 14px;
-        color: #ffffff;
-        margin-bottom: 1.25rem;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-    }
-    .hero-title {
-        font-size: 1.65rem;
-        font-weight: 700;
-        margin: 0 0 0.25rem 0;
-    }
-    .hero-subtitle {
-        font-size: 0.94rem;
-        opacity: 0.92;
-        margin: 0;
-    }
-    .ig-post-header {
-        background-color: var(--secondary-background-color);
-        border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 14px;
-        padding: 0.95rem 1.2rem;
-        margin-bottom: 0.9rem;
-        display: flex;
-        align-items: center;
-        gap: 0.85rem;
-    }
-    .ig-avatar {
-        width: 36px;
-        height: 36px;
-        min-width: 36px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #0b4f6c, #17bebb);
-        color: #ffffff;
-        font-weight: 700;
-        font-size: 0.82rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .ig-avatar-sm {
-        width: 28px;
-        height: 28px;
-        min-width: 28px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #1481ba, #17bebb);
-        color: #ffffff;
-        font-weight: 700;
-        font-size: 0.72rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .ig-comment {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.7rem;
-        padding: 0.45rem 0.2rem;
-    }
-    .ig-reply-wrap {
-        border-left: 2px solid rgba(128, 128, 128, 0.28);
-        padding-left: 0.9rem;
-    }
-    .ig-text {
-        font-size: 0.95rem;
-        line-height: 1.42;
-        margin: 0;
-    }
-    .ig-mention {
-        color: #1481ba;
-        font-weight: 600;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
+aplicar_estilos(IG_CSS)
+render_hero(
+    titulo="💬 Comentarios de la Comunidad",
+    subtitulo="Explora las publicaciones de AquaLife, inicia comentarios y responde directamente debajo de cada acuarista.",
+    badge="COMUNIDAD AQUALIFE · HILOS EN GRAFO (NEO4J)",
 )
+render_sidebar()
 
-st.markdown(
-    """
-    <div class="hero-box">
-        <div class="hero-title">💬 Comentarios de la Comunidad</div>
-        <p class="hero-subtitle">
-            Explora las publicaciones de AquaLife, inicia comentarios y responde directamente debajo de cada acuarista.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-with st.sidebar:
-    st.markdown("### 🐠 AquaLife")
-    st.caption("Sistema de soporte a decisiones · AquaSolutions (2026-2027)")
-
-tarea4b = cargar_tarea4b()
+tarea4b = cargar_modulo_repo("nosql_neo4j_tarea4b", "nosql", "neo4j", "tarea4b.py")
 if tarea4b is None:
     st.error("No se encontró `nosql/neo4j/tarea4b.py` en el repositorio.")
     st.stop()
@@ -451,7 +405,6 @@ pubs_info = run_query(
 )
 mapa_autores_pub = {p["IDPub"]: p["autor_pub"] for p in pubs_info}
 
-# Barra superior con estado persistente 
 top1, top2 = st.columns([1, 2])
 
 opciones_usr = {u["IDU"]: u.get("Nombre") or f"Usuario #{u['IDU']}" for u in usuarios}
@@ -476,31 +429,34 @@ if pubs_resumen:
         opciones_pub[pid] = etiqueta
 
     lista_ids_pub = list(opciones_pub.keys())
-    pub_fijada = st.session_state.get("pub_fijada")
+    pub_fijada = parse_idpub(st.session_state.get("pub_fijada"))
 
-    # Si la publicación fijada no estaba en el top 100, mantenerla en opciones
     if pub_fijada is not None and pub_fijada not in opciones_pub:
         opciones_pub[pub_fijada] = f"Publicación #{pub_fijada} · {mapa_autores_pub.get(pub_fijada, 'Acuarista')}"
         lista_ids_pub.insert(0, pub_fijada)
 
-    idx_inicial = lista_ids_pub.index(pub_fijada) if pub_fijada in lista_ids_pub else 0
+    # Normalizar selector_pub en session_state antes de renderizar (sin usar index=)
+    valor_actual_sel = parse_idpub(st.session_state.get("selector_pub"))
+    if valor_actual_sel not in lista_ids_pub:
+        st.session_state["selector_pub"] = pub_fijada if pub_fijada in lista_ids_pub else lista_ids_pub[0]
+    else:
+        st.session_state["selector_pub"] = valor_actual_sel
 
-    pub_sel = top2.selectbox(
+    pub_sel_raw = top2.selectbox(
         "📸 Publicación",
         options=lista_ids_pub,
-        index=idx_inicial,
         format_func=lambda pid: opciones_pub[pid],
         key="selector_pub",
         on_change=al_cambiar_publicacion,
     )
-    st.session_state["pub_fijada"] = int(pub_sel)
+    pub_sel = parse_idpub(pub_sel_raw) or lista_ids_pub[0]
+    st.session_state["pub_fijada"] = pub_sel
 else:
-    pub_sel = top2.number_input("📸 Publicación (IDPub)", min_value=1, step=1, value=59, key="input_pub_unica")
-    st.session_state["pub_fijada"] = int(pub_sel)
+    pub_sel = int(top2.number_input("📸 Publicación (IDPub)", min_value=1, step=1, value=59, key="input_pub_unica"))
+    st.session_state["pub_fijada"] = pub_sel
 
 autor_pub = mapa_autores_pub.get(pub_sel, "Acuarista AquaLife")
 
-# Cabecera de la publicación
 st.markdown(
     f"""
     <div class="ig-post-header">
@@ -514,7 +470,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Caja de nuevo comentario de la publicación
 with st.form("form_nuevo_comentario_inicio", clear_on_submit=True):
     c_nuevo, c_enviar = st.columns([6, 1.4])
     texto_raiz = c_nuevo.text_input(
@@ -535,7 +490,6 @@ if publicar_raiz:
 
 st.markdown("<hr style='margin: 0.6rem 0 0.8rem 0; opacity: 0.18;'>", unsafe_allow_html=True)
 
-# Cargar comentarios raíz de esta publicación
 raices_pub = run_query(
     """
     SELECT
@@ -570,7 +524,6 @@ else:
         texto_r = str(r.get("comentario") or "")
         tiene_resp = int(r["respuestas_directas"]) > 0
 
-        # Comentario raíz
         st.markdown(
             f"""
             <div class="ig-comment">
@@ -586,7 +539,6 @@ else:
             unsafe_allow_html=True,
         )
 
-        # Acciones debajo del comentario raíz
         abierto = root_idc in st.session_state["hilos_abiertos"]
         respondiendo_aqui = st.session_state.get("reply_to_id") == root_idc
 
@@ -613,7 +565,6 @@ else:
                 args=(root_idc,),
             )
 
-        # Caja de respuesta inline justo debajo del comentario raíz
         render_caja_respuesta_inline(
             idc_objetivo=root_idc,
             autor_objetivo=autor_r,
@@ -623,7 +574,6 @@ else:
             sangria_px=38,
         )
 
-        # Respuestas anidadas obtenidas desde Neo4j
         if tiene_resp and abierto:
             try:
                 hilo = tarea4b.obtener_hilo(root_idc)
@@ -679,7 +629,6 @@ else:
                         args=(resp_idc,),
                     )
 
-                    # Caja de respuesta inline justo debajo de esta respuesta
                     render_caja_respuesta_inline(
                         idc_objetivo=resp_idc,
                         autor_objetivo=autor_resp,
@@ -698,5 +647,4 @@ if todos_mensajes_vistos:
         ]
         st.dataframe(df_hilo, hide_index=True)
 
-st.divider()
-st.caption("AquaSolutions · Departamento de Analítica de Datos · Bases de Datos 2026-2027")
+render_footer()

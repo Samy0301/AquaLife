@@ -1,6 +1,7 @@
-import streamlit as st
-from db import repo_root, _get_live_connection, dividir_sentencias_sql
 import pandas as pd
+import streamlit as st
+from db import _get_live_connection, dividir_sentencias_sql, repo_root
+from ui import aplicar_estilos, render_footer, render_hero, render_sidebar
 
 st.set_page_config(
     page_title="Selector de Consultas · AquaLife",
@@ -8,37 +9,21 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown(
-    """
-    <style>
-    .page-header {
-        background: linear-gradient(135deg, #0b4f6c 0%, #1481ba 65%, #17bebb 100%);
-        padding: 1.5rem 2rem;
-        border-radius: 14px;
-        color: #ffffff;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    }
-    .page-header h2 { margin: 0 0 0.3rem 0; font-size: 1.7rem; }
-    .page-header p { margin: 0; opacity: 0.92; font-size: 0.95rem; }
-    </style>
-    <div class="page-header">
-        <h2>📊 Selector de Consultas SQL</h2>
-        <p>Explora y ejecuta las consultas analíticas de AquaLife directamente sobre MySQL.</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
+aplicar_estilos()
+render_hero(
+    titulo="📊 Selector de Consultas SQL",
+    subtitulo="Explora y ejecuta las consultas analíticas de AquaLife directamente sobre MySQL.",
+    badge="ANALÍTICA SQL · TAREA 3",
 )
+render_sidebar()
 
 dir_queri = repo_root / "sql" / "queries"
-
 archivos_sql = sorted(dir_queri.glob("*.sql"))
 
 if not archivos_sql:
     st.warning(f"No hay archivos `.sql` dentro de `{dir_queri}`.")
     st.stop()
 
-# selector 
 archivo = st.selectbox(
     "Selecciona una consulta",
     archivos_sql,
@@ -62,7 +47,7 @@ def ejecutar_script_sql(sql_texto: str) -> list[list[dict]]:
     if conn is None:
         return []
 
-    conn.commit()  # refrescar snapshot de lectura
+    conn.commit()
     resultados = []
     cur = conn.cursor(dictionary=True)
     try:
@@ -73,6 +58,7 @@ def ejecutar_script_sql(sql_texto: str) -> list[list[dict]]:
     finally:
         cur.close()
     return resultados
+
 
 tablas_resultado = []
 try:
@@ -90,9 +76,7 @@ with tab_tabla:
             if len(tablas_resultado) > 1:
                 st.subheader(f"Resultado #{idx}")
 
-    
             df = pd.DataFrame(filas)
-            
             csv = df.to_csv(index=False).encode("utf-8-sig")
             st.download_button(
                 label=f"⬇️ Descargar CSV{f' (#{idx})' if len(tablas_resultado) > 1 else ''}",
@@ -102,3 +86,5 @@ with tab_tabla:
                 key=f"dl_{archivo.stem}_{idx}",
             )
             st.dataframe(df, hide_index=True)
+
+render_footer()

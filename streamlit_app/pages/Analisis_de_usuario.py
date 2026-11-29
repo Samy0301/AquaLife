@@ -1,9 +1,10 @@
 from datetime import date
+import altair as alt
 import pandas as pd
 import streamlit as st
-import altair as alt
 
 from db import call_procedure, ensure_db_objects, run_query
+from ui import aplicar_estilos, render_footer, render_hero, render_sidebar
 
 st.set_page_config(
     page_title="AquaLife · Análisis de Usuario",
@@ -13,105 +14,53 @@ st.set_page_config(
 )
 
 ensure_db_objects()
-
-# Estilos 
-st.markdown(
-    """
-    <style>
-    .hero-box {
-        background: linear-gradient(135deg, #0b4f6c 0%, #1481ba 60%, #17bebb 100%);
-        padding: 1.75rem 2rem;
-        border-radius: 14px;
-        color: #ffffff;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-    }
-    .hero-badge {
-        display: inline-block;
-        background: rgba(255, 255, 255, 0.18);
-        padding: 0.25rem 0.75rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        margin-bottom: 0.65rem;
-    }
-    .hero-title {
-        font-size: 1.9rem;
-        font-weight: 700;
-        margin: 0 0 0.35rem 0;
-        line-height: 1.2;
-    }
-    .hero-subtitle {
-        font-size: 0.98rem;
-        opacity: 0.94;
-        margin: 0;
-        max-width: 820px;
-        line-height: 1.5;
-    }
-    .module-card {
-        background-color: var(--secondary-background-color);
-        border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 12px;
-        padding: 1.15rem 1.25rem;
-        height: 100%;
-    }
-    .module-card h4 {
-        margin: 0 0 0.45rem 0;
-        font-size: 1rem;
-    }
-    .module-card p {
-        margin: 0;
-        font-size: 0.95rem;
-        opacity: 0.9;
-        line-height: 1.45;
-    }
-    .highlight-value {
-        font-size: 1.25rem;
-        font-weight: 700;
-        color: #1481ba;
-        margin-top: 0.2rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
+aplicar_estilos()
+render_hero(
+    titulo="👤 Análisis de Actividad de Usuario",
+    subtitulo=(
+        "Consulta de un vistazo el perfil de participación y compras de cualquier "
+        "acuarista de AquaLife en un rango de fechas determinado."
+    ),
+    badge="PROCEDIMIENTO ALMACENADO · sp_analisis_usuario",
 )
+render_sidebar()
 
-# Cabecera
-st.markdown(
-    """
-    <div class="hero-box">
-        <div class="hero-badge">PROCEDIMIENTO ALMACENADO · sp_analisis_usuario</div>
-        <div class="hero-title">👤 Análisis de Actividad de Usuario</div>
-        <p class="hero-subtitle">
-            Consulta de un vistazo el perfil de participación y compras de cualquier
-            acuarista de AquaLife en un rango de fechas determinado.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-with st.sidebar:
-    st.markdown("### 🐠 AquaLife")
-    st.caption("Sistema de soporte a decisiones · AquaSolutions (2026-2027)")
-
-# Cargar usuarios disponibles 
 usuarios = run_query("SELECT IDU, Nombre FROM Usuario ORDER BY IDU")
 
 modo = "Ingresar ID manualmente"
 if usuarios:
     modo = st.radio(
         "Selección del acuarista",
-        options=["Elegir de la lista", "Ingresar ID manualmente"],
+        options=["Elegir de la lista", "Buscar por nombre", "Ingresar ID manualmente"],
         horizontal=True,
     )
+
+usuarios_filtrados = usuarios
+if modo == "Buscar por nombre":
+    busqueda_nombre = st.text_input(
+        "Buscar acuarista por nombre",
+        placeholder="Escribe un nombre o apellido (ej. Teresa Ramírez)...",
+    )
+    usuarios_filtrados = run_query(
+        """
+        SELECT IDU, Nombre
+        FROM Usuario
+        WHERE Nombre LIKE CONCAT('%', %s, '%')
+        ORDER BY Nombre, IDU
+        LIMIT 100
+        """,
+        (busqueda_nombre.strip(),),
+    )
+    if not usuarios_filtrados:
+        st.warning("No se encontraron acuaristas con ese nombre.")
+        st.stop()
+    st.caption(f"Coincidencias encontradas: {len(usuarios_filtrados)}")
 
 with st.form("form_analisis_usuario"):
     c1, c2, c3 = st.columns([2, 1, 1])
 
-    if modo == "Elegir de la lista" and usuarios:
-        opciones = {u["IDU"]: f"#{u['IDU']} · {u['Nombre']}" for u in usuarios}
+    if modo in ("Elegir de la lista", "Buscar por nombre") and usuarios_filtrados:
+        opciones = {u["IDU"]: f"#{u['IDU']} · {u['Nombre']}" for u in usuarios_filtrados}
         user_id = c1.selectbox(
             "Usuario",
             options=list(opciones.keys()),
@@ -140,9 +89,7 @@ if enviar:
             nombre = row.get("nombre")
 
             if nombre is None:
-                st.warning(
-                    f"No existe ningún usuario registrado con el ID **{int(user_id)}**."
-                )
+                st.warning(f"No existe ningún usuario registrado con el ID **{int(user_id)}**.")
             else:
                 publicaciones = int(row.get("publicaciones") or 0)
                 reacciones_dadas = int(row.get("reacciones_dadas") or 0)
@@ -156,7 +103,6 @@ if enviar:
 
                 st.divider()
 
-                # Encabezado del perfil consultado
                 st.markdown(
                     f"""
                     <div class="module-card">
@@ -170,7 +116,6 @@ if enviar:
 
                 st.write("")
 
-                # Métricas de interacción social
                 st.subheader("💬 Actividad en la comunidad")
                 m1, m2, m3, m4 = st.columns(4)
                 m1.metric("📝 Publicaciones", f"{publicaciones:,}")
@@ -190,7 +135,6 @@ if enviar:
 
                 st.write("")
 
-                # Métricas de contribuciones y compras
                 st.subheader("🛒 Contribuciones y actividad comercial")
                 k1, k2, k3 = st.columns(3)
                 k1.metric("📘 Contribuciones (bitácoras)", f"{contribuciones:,}")
@@ -209,7 +153,6 @@ if enviar:
 
                 st.write("")
 
-                # Especies destacadas
                 e1, e2 = st.columns(2)
                 with e1:
                     st.markdown(
@@ -238,8 +181,7 @@ if enviar:
 
                 st.divider()
 
-                # Gráfico y tabla resumen
-                g_col, t_col = st.columns([3, 2])
+                st.subheader("📊 Distribución de actividad")
 
                 actividad_df = pd.DataFrame(
                     [
@@ -252,49 +194,46 @@ if enviar:
                     ]
                 )
 
-                with g_col:
-                    st.subheader("📊 Distribución de actividad")
+                base = alt.Chart(actividad_df).encode(
+                    y=alt.Y(
+                        "Indicador:N",
+                        sort="-x",
+                        title=None,
+                        axis=alt.Axis(labelLimit=220, labelFontSize=13),
+                    ),
+                    x=alt.X(
+                        "Cantidad:Q",
+                        title="Cantidad",
+                        scale=alt.Scale(domainMin=0),
+                        axis=alt.Axis(tickMinStep=1, labelFontSize=12, titleFontSize=13),
+                    ),
+                    tooltip=["Indicador", "Área", "Cantidad"],
+                )
 
-                    base = alt.Chart(actividad_df).encode(
-                        y=alt.Y(
-                            "Indicador:N",
-                            sort="-x",
-                            title=None,
-                            axis=alt.Axis(labelLimit=180, labelFontSize=12),
+                barras = base.mark_bar(
+                    cornerRadiusTopRight=6,
+                    cornerRadiusBottomRight=6,
+                    size=32,
+                ).encode(
+                    color=alt.Color(
+                        "Área:N",
+                        scale=alt.Scale(
+                            domain=["Comunidad", "Aportes y tienda"],
+                            range=["#1481ba", "#17bebb"],
                         ),
-                        x=alt.X(
-                            "Cantidad:Q",
-                            title="Cantidad",
-                            scale=alt.Scale(domainMin=0),
-                            axis=alt.Axis(tickMinStep=1),
-                        ),
-                        tooltip=["Indicador", "Área", "Cantidad"],
+                        legend=alt.Legend(orient="top", title=None, labelFontSize=13),
                     )
+                )
 
-                    barras = base.mark_bar(
-                        cornerRadiusTopRight=6,
-                        cornerRadiusBottomRight=6,
-                        size=24,
-                    ).encode(
-                        color=alt.Color(
-                            "Área:N",
-                            scale=alt.Scale(
-                                domain=["Comunidad", "Aportes y tienda"],
-                                range=["#1481ba", "#17bebb"],
-                            ),
-                            legend=alt.Legend(orient="top", title=None),
-                        )
-                    )
+                etiquetas = base.mark_text(
+                    align="left",
+                    baseline="middle",
+                    dx=8,
+                    fontSize=13,
+                    fontWeight="bold",
+                    color="#1481ba",
+                ).encode(text="Cantidad:Q")
 
-                    etiquetas = base.mark_text(
-                        align="left",
-                        baseline="middle",
-                        dx=6,
-                        fontWeight="bold",
-                        color="#1481ba",
-                    ).encode(text="Cantidad:Q")
+                st.altair_chart((barras + etiquetas).properties(width=820, height=380))
 
-                    st.altair_chart((barras + etiquetas).properties(height=300))
-
-st.divider()
-st.caption("AquaSolutions · Departamento de Analítica de Datos · Bases de Datos 2026-2027")
+render_footer()
