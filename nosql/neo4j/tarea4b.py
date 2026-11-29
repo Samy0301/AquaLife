@@ -6,15 +6,14 @@ from neo4j import GraphDatabase,READ_ACCESS
 RAIZ = Path(__file__).resolve().parents[2]   
 sys.path.insert(0, str(RAIZ))
 
-try:
-    from streamlit_app.db import NEO4J_URI, NEO4J_USER ,NEO4J_PASSWORD , MYSQL_CONFIG
-except ModuleNotFoundError:
-    from streamlit_app.db import NEO4J_URI, NEO4J_USER ,NEO4J_PASSWORD , MYSQL_CONFIG
+from streamlit_app.db import NEO4J_URI, NEO4J_USER ,NEO4J_PASSWORD , MYSQL_CONFIG
+
 
 TABLA ="Comentar"
 
-_driver = None
+#Guardar driver en una variable (Se usa posteriormente en obtener_hilo)
 
+_driver = None
 def get_driver():
     global _driver
     if _driver is None:

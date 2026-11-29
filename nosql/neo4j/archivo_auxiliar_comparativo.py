@@ -1,6 +1,5 @@
 import time
 import statistics
-from neo4j import GraphDatabase
 import mysql.connector
 from tarea4b import obtener_hilo
 from streamlit_app.db import MYSQL_CONFIG, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
@@ -19,10 +18,15 @@ WITH RECURSIVE Conversacion AS (
 SELECT * FROM Conversacion ORDER BY Nivel, IDC
 """
 
+if not obtener_hilo(IDC_RAIZ):
+    raise SystemExit(
+        f"Neo4j no tiene el hilo IDC={IDC_RAIZ}. Ejecuta antes tarea4b.cargar().")
 
 
 def medir(func, *args):
     tiempos = []
+    for _ in range(3):
+        func(*args)
     for _ in range(N):
         t0 = time.perf_counter()
         func(*args)
@@ -33,8 +37,6 @@ def medir(func, *args):
 
 conn = mysql.connector.connect(**MYSQL_CONFIG)
 cur = conn.cursor(dictionary=True)
-driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
-sesion = driver.session()
 
 def hilo_mysql(idc):
     cur.execute(SQL_HILO, (idc,))
@@ -54,7 +56,6 @@ a = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in hilo_mysql(IDC_RAIZ)]
 b = [(r["IDC"], r["IDC_Padre"], r["Nivel"]) for r in obtener_hilo(IDC_RAIZ)]
 print("Resultados iguales:", a == b)
 
-sesion.close()
-driver.close()
+
 cur.close()
 conn.close()
