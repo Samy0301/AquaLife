@@ -27,7 +27,7 @@ if not archivos_sql:
 archivo = st.selectbox(
     "Selecciona una consulta",
     archivos_sql,
-    format_func=lambda p: p.stem.replace("_", " ").capitalize(),
+    format_func=lambda p: p.stem.replace("_", " ")
 )
 
 sql_texto = archivo.read_text(encoding="utf-8-sig").strip()

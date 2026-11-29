@@ -45,7 +45,7 @@ def mostrar_resultado(fila, user_id, f_ini, f_fin):
     tarjeta(
         f"🪪 Perfil analizado: {fila['nombre']} (ID #{user_id})",
         f"<p>Período consultado: del <strong>{f_ini.strftime('%d/%m/%Y')}</strong> "
-        f"al <strong>{f_fin.strftime('%d/%m/%Y')}</strong></p>",
+        f"al <strong>{f_fin.strftime('%d/%m/%Y')}</strong></p>"
     )
     st.write("")
 
@@ -108,7 +108,7 @@ def mostrar_resultado(fila, user_id, f_ini, f_fin):
     st.altair_chart((barras + etiquetas).properties(width=820, height=380))
 
 
-# ---- selección del acuarista
+# selección del usuario
 usuarios = run_query("SELECT IDU, Nombre FROM Usuario ORDER BY IDU")
 
 modo = "Ingresar ID manualmente"
@@ -122,9 +122,18 @@ if usuarios:
 if modo == "Buscar por nombre":
     busqueda = st.text_input(
         "Buscar acuarista por nombre",
-        placeholder="Escribe un nombre o apellido (ej. Teresa Ramírez)...",
+        placeholder="Escribe un nombre o apellido (ej. Teresa Ramírez)..."
     )
-    usuarios = [u for u in usuarios if busqueda.strip().lower() in (u["Nombre"] or "").lower()][:100]
+    usuarios = run_query(
+        """
+        SELECT IDU, Nombre
+        FROM Usuario
+        WHERE Nombre LIKE CONCAT('%', %s, '%')
+        ORDER BY Nombre, IDU
+        LIMIT 100
+        """,
+        (busqueda.strip(),)
+    )
     if not usuarios:
         st.warning("No se encontraron acuaristas con ese nombre.")
         st.stop()

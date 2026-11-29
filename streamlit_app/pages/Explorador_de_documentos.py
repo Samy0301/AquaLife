@@ -41,7 +41,7 @@ def fmt_fecha(valor):
     return str(valor) if valor is not None else "—"
 
 
-# ---- conexión y carga inicial de datos
+# conexión y carga inicial de datos
 tarea5 = importar_modulo("nosql.mongo.tarea5")
 if tarea5 is None:
     st.error("No se encontró el archivo `nosql/mongo/tarea5.py` en el repositorio.")
@@ -68,7 +68,7 @@ if fichas_col.count_documents({}, limit=1) == 0:
         st.stop()
     st.rerun()
 
-# ---- filtros y selección de especie
+# filtros y selección de especie
 lista = list(
     fichas_col.find(
         {},
@@ -83,8 +83,7 @@ cat_sel = col_cat.selectbox("Filtrar por categoría", categorias)
 agua_sel = col_agua.selectbox("Filtrar por tipo de agua", tipos_agua)
 
 filtradas = [
-    d
-    for d in lista
+    d for d in lista
     if cat_sel in ("Todas", d.get("categoria")) and agua_sel in ("Todos", d.get("tipoAgua"))
 ]
 if not filtradas:
@@ -110,7 +109,7 @@ def f(campo):
 
 st.divider()
 
-# ---- Nivel 1: ficha principal
+# Nivel 1: ficha principal
 st.subheader("📄 Nivel 1 · Ficha Principal de la Especie")
 
 st.markdown(
@@ -169,7 +168,7 @@ with col_cuidados:
 
 st.divider()
 
-# ---- Nivel 2: documentos secundarios
+# Nivel 2: documentos secundarios
 resumen = ficha.get("resumenSecundarios", {})
 documentos = ficha.get("documentosSecundarios", [])
 
@@ -222,9 +221,3 @@ for i, doc in enumerate(documentos, start=1):
                 columna.metric(clave.capitalize(), fmt_fecha(valor) if isinstance(valor, datetime) else str(valor))
 
 st.divider()
-
-# ---- Nivel 3: JSON completo
-with st.expander("🌳 Nivel 3 · Ver estructura documental jerárquica completa (JSON)"):
-    st.json(json.loads(json.dumps(ficha, default=str)), expanded=False)
-
-render_footer()

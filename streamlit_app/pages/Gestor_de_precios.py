@@ -66,7 +66,7 @@ st.subheader("✏️ Modificar precio")
 
 nuevo_precio = st.number_input(
     "Introduce el nuevo precio",
-    min_value=0.01,
+    min_value=0.00,
     value=precio_actual,
     step=0.50,
     format="%.2f",

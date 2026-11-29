@@ -19,7 +19,7 @@ st.session_state.setdefault("hilos_abiertos", set())
 st.session_state.setdefault("auto_abiertos", set())
 
 
-# ============================================================ preparación BD
+# preparación BD
 def preparar_tabla_comentar():
     """Se asegura de que Comentar permita hilos y de que haya datos de prueba."""
     columnas = {c["Field"] for c in run_query("SHOW COLUMNS FROM Comentar")}
@@ -37,7 +37,7 @@ def preparar_tabla_comentar():
             st.warning(f"No se pudieron insertar los datos de prueba automáticamente: {e}")
 
 
-# ================================================================== Neo4j
+# Neo4j
 def guardar_en_neo4j(filas):
     """Guarda comentarios (dicts de MySQL) como nodos y relaciones en Neo4j."""
     driver = get_neo4j()
@@ -99,7 +99,7 @@ def asegurar_hilos_en_neo4j():
             SELECT c.IDC
             FROM Comentar c
             WHERE c.IDC_Padre IS NULL
-              AND EXISTS (SELECT 1 FROM Comentar h WHERE h.IDC_Padre = c.IDC)
+            AND EXISTS (SELECT 1 FROM Comentar h WHERE h.IDC_Padre = c.IDC)
             ORDER BY c.IDC DESC
             LIMIT 5
             """
@@ -108,7 +108,7 @@ def asegurar_hilos_en_neo4j():
             sincronizar_hilo(hilo["IDC"])
 
 
-# ============================================================== utilidades
+# utilidades
 def iniciales(nombre):
     return "".join(p[0].upper() for p in (nombre or "U").split()[:2]) or "U"
 
@@ -149,7 +149,7 @@ def insertar_comentario(idu, idpub, idc_padre, texto):
     return True
 
 
-# ============================================================ piezas de UI
+# piezas de UI
 def alternar_respuesta(idc):
     actual = st.session_state.reply_to_id
     st.session_state.reply_to_id = None if actual == idc else idc
@@ -257,7 +257,7 @@ def mostrar_respuestas(raiz, idu, idpub, nombres):
     return hilo
 
 
-# ================================================================== página
+# página
 ensure_db_objects()
 aplicar_estilos(IG_CSS)
 render_hero(
@@ -293,9 +293,9 @@ nombres = {u["IDU"]: u["Nombre"] or f"Usuario #{u['IDU']}" for u in usuarios}
 publicaciones = run_query(
     """
     SELECT c.IDPub,
-           u.Nombre AS autor_pub,
-           COUNT(*) AS total_comentarios,
-           SUM(c.IDC_Padre IS NOT NULL) AS total_respuestas
+        u.Nombre AS autor_pub,
+        COUNT(*) AS total_comentarios,
+        SUM(c.IDC_Padre IS NOT NULL) AS total_respuestas
     FROM Comentar c
     JOIN Publicacion p ON c.IDPub = p.IDPub
     JOIN Usuario u ON p.IDU = u.IDU
@@ -347,7 +347,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ---- nuevo comentario
+# nuevo comentario
 with st.form("form_nuevo_comentario_inicio", clear_on_submit=True):
     c_texto, c_enviar = st.columns([6, 1.4])
     texto_nuevo = c_texto.text_input(
@@ -366,11 +366,11 @@ if publicar:
 
 st.markdown("<hr style='margin: 0.6rem 0 0.8rem 0; opacity: 0.18;'>", unsafe_allow_html=True)
 
-# ---- comentarios principales y sus respuestas
+# comentarios principales y sus respuestas
 raices = run_query(
     """
     SELECT c.IDC, c.IDU, u.Nombre AS autor, c.comentario,
-           (SELECT COUNT(*) FROM Comentar h WHERE h.IDC_Padre = c.IDC) AS respuestas_directas
+        (SELECT COUNT(*) FROM Comentar h WHERE h.IDC_Padre = c.IDC) AS respuestas_directas
     FROM Comentar c
     JOIN Usuario u ON c.IDU = u.IDU
     WHERE c.IDPub = %s AND c.IDC_Padre IS NULL
