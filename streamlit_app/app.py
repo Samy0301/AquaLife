@@ -1,6 +1,6 @@
 import streamlit as st
-from db import ensure_db_objects, get_mysql, get_mongo, get_neo4j
-from ui import aplicar_estilos, render_footer, render_hero, render_sidebar
+from db import ensure_db_objects, get_mongo, get_mysql, get_neo4j
+from ui import aplicar_estilos, render_footer, render_hero, render_sidebar, tarjeta
 
 st.set_page_config(
     page_title="AquaLife · Panel de Control",
@@ -24,35 +24,22 @@ render_sidebar()
 # estado de los motores de datos
 st.subheader("🔌 Estado de la infraestructura de datos")
 
-mysql_ok = get_mysql() is not None
-mongo_ok = get_mongo() is not None
-neo4j_ok = get_neo4j() is not None
-
-if mysql_ok:
+if get_mysql() is not None:
     ensure_db_objects()
 
-c1, c2, c3 = st.columns(3)
+servicios = [
+    ("MySQL", get_mysql, "Núcleo transaccional, analítica SQL, `sp_analisis_usuario` y auditoría de precios."),
+    ("MongoDB", get_mongo, "Repositorio documental jerárquico de especies (fichas, certificados y guías)."),
+    ("Neo4j", get_neo4j, "Modelo de grafos para hilos de conversación y respuestas anidadas."),
+]
 
-with c1:
-    if mysql_ok:
-        st.success("✅ **MySQL** · Conectado")
-    else:
-        st.error("❌ **MySQL** · Sin conexión")
-    st.caption("Núcleo transaccional, analítica SQL, `sp_analisis_usuario` y auditoría de precios.")
-
-with c2:
-    if mongo_ok:
-        st.success("✅ **MongoDB** · Conectado")
-    else:
-        st.error("❌ **MongoDB** · Sin conexión")
-    st.caption("Repositorio documental jerárquico de especies (fichas, certificados y guías).")
-
-with c3:
-    if neo4j_ok:
-        st.success("✅ **Neo4j** · Conectado")
-    else:
-        st.error("❌ **Neo4j** · Sin conexión")
-    st.caption("Modelo de grafos para hilos de conversación y respuestas anidadas.")
+for columna, (nombre, conectar, descripcion) in zip(st.columns(3), servicios):
+    with columna:
+        if conectar() is not None:
+            st.success(f"✅ **{nombre}** · Conectado")
+        else:
+            st.error(f"❌ **{nombre}** · Sin conexión")
+        st.caption(descripcion)
 
 st.divider()
 
@@ -60,84 +47,41 @@ st.divider()
 st.subheader("🧭 Módulos del Panel de Control")
 st.markdown("Selecciona una herramienta en el **menú lateral** para comenzar:")
 
-r1_c1, r1_c2, r1_c3 = st.columns(3)
+modulos = [
+    (
+        "📊 Selector de Consultas Analíticas",
+        "Explora métricas clave de la comunidad: termómetro de reacciones, perfil demográfico, "
+        "tendencias por tipo de agua, ranking de vendedores, análisis de <em>influencers</em> "
+        "y detección de anomalías.",
+    ),
+    (
+        "👤 Análisis de Actividad de Usuario",
+        "Consulta el perfil detallado de cualquier acuarista por rango de fechas mediante el "
+        "procedimiento almacenado <code>sp_analisis_usuario</code>: publicaciones, reacciones, "
+        "compras y especies favoritas.",
+    ),
+    (
+        "💬 Gestión de Conversaciones",
+        "Navega por hilos de diagnóstico y dudas técnicas de la comunidad y publica nuevas "
+        "respuestas manteniendo la trazabilidad jerárquica entre comentarios.",
+    ),
+    (
+        "📚 Explorador de Documentos de Especies",
+        "Consulta la Ficha de Especie y toda su documentación secundaria asociada (certificados "
+        "sanitarios, guías de alimentación, tratamientos, historial de crecimiento y parámetros de agua).",
+    ),
+    (
+        "💲 Gestor y Auditoría de Precios",
+        "Administra los precios de especies y equipos del catálogo y verifica en tiempo real el "
+        "registro automático generado por el <em>trigger</em> en la tabla <code>Historial_Precios</code>.",
+    ),
+]
 
-with r1_c1:
-    st.markdown(
-        """
-        <div class="module-card">
-            <h4>📊 Selector de Consultas Analíticas</h4>
-            <p>
-                Explora métricas clave de la comunidad: termómetro de reacciones,
-                perfil demográfico, tendencias por tipo de agua, ranking de vendedores,
-                análisis de <em>influencers</em> y detección de anomalías.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-with r1_c2:
-    st.markdown(
-        """
-        <div class="module-card">
-            <h4>👤 Análisis de Actividad de Usuario</h4>
-            <p>
-                Consulta el perfil detallado de cualquier acuarista por rango de fechas
-                mediante el procedimiento almacenado <code>sp_analisis_usuario</code>:
-                publicaciones, reacciones, compras y especies favoritas.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-with r1_c3:
-    st.markdown(
-        """
-        <div class="module-card">
-            <h4>💬 Gestión de Conversaciones</h4>
-            <p>
-                Navega por hilos de diagnóstico y dudas técnicas de la comunidad y publica
-                nuevas respuestas manteniendo la trazabilidad jerárquica entre comentarios.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-st.write("")
-
-r2_c1, r2_c2 = st.columns(2)
-
-with r2_c1:
-    st.markdown(
-        """
-        <div class="module-card">
-            <h4>📚 Explorador de Documentos de Especies</h4>
-            <p>
-                Consulta la Ficha de Especie y toda su documentación secundaria asociada
-                (certificados sanitarios, guías de alimentación, tratamientos, historial
-                de crecimiento y parámetros de agua).
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-with r2_c2:
-    st.markdown(
-        """
-        <div class="module-card">
-            <h4>💲 Gestor y Auditoría de Precios</h4>
-            <p>
-                Administra los precios de especies y equipos del catálogo y verifica
-                en tiempo real el registro automático generado por el <em>trigger</em>
-                en la tabla <code>Historial_Precios</code>.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+# Primera fila: 3 tarjetas, Segunda fila: 2 tarjetas.
+for fila in (modulos[:3], modulos[3:]):
+    for columna, (titulo, texto) in zip(st.columns(len(fila)), fila):
+        with columna:
+            tarjeta(titulo, f"<p>{texto}</p>")
+    st.write("")
 
 render_footer()

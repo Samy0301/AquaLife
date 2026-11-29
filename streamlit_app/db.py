@@ -1,17 +1,18 @@
-from pathlib import Path
+import importlib
 import re
-import importlib.util
 import sys
+from pathlib import Path
+
 import mysql.connector
-from mysql.connector import Error
 import pymongo
-from neo4j import GraphDatabase
 import streamlit as st
+from mysql.connector import Error
+from neo4j import GraphDatabase
 
 # Raíz del repo (streamlit_app/db.py → parents[1])
 repo_root = Path(__file__).resolve().parents[1]
 
-# Objetos de BD que viven en sql/ y NO se generan dentro de init.sql.
+
 PROCEDURE_SQL = "sql/procedures/3g_procedimiento_almacenado_para_análisis_de_actividad_de_usuario.sql"
 TRIGGER_SQL = "sql/triggers/3f_auditoria_precios.sql"
 
@@ -32,11 +33,11 @@ NEO4J_USER = "neo4j"
 NEO4J_PASSWORD = "password"
 
 
+# conexiones
 @st.cache_resource
 def get_mysql():
     try:
-        conn = mysql.connector.connect(**MYSQL_CONFIG)
-        return conn
+        return mysql.connector.connect(**MYSQL_CONFIG)
     except Error as e:
         st.error(f"MySQL: {e}")
         return None
@@ -44,10 +45,10 @@ def get_mysql():
 
 @st.cache_resource
 def get_mongo():
-    """Devuelve el objeto Database o None. Verifica con ping real."""
+    """Devuelve la base de datos de Mongo o None (hace un ping)."""
     try:
         client = pymongo.MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
-        client.admin.command("ping")          # fuerza la conexión ahora
+        client.admin.command("ping")
         return client[MONGO_DATABASE]
     except Exception as e:
         st.error(f"MongoDB: {e}")
@@ -65,142 +66,45 @@ def get_neo4j():
         return None
 
 
-def load_sql(rel_path: str) -> str:
-    return (repo_root / rel_path).read_text(encoding="utf-8")
-
-
-def _extract_create(sql_text: str, kind: str) -> str:
-    """Saca el CREATE PROCEDURE/TRIGGER de un .sql que usa DELIMITER.
-    """
-    match = re.search(
-        rf"CREATE\s+{kind}\b.*?\bEND\s*(//|\$\$|;)",
-        sql_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    if not match:
-        raise ValueError(f"No se encontró un CREATE {kind} en el fichero SQL")
-    return match.group(0)[: -len(match.group(1))].strip()
-
-
-def _extract_create_table(sql_text: str, table: str) -> str:
-    """Saca el CREATE TABLE IF NOT EXISTS de un fichero SQL."""
-    match = re.search(
-        rf"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+{re.escape(table)}\b.*?;",
-        sql_text,
-        re.IGNORECASE | re.DOTALL,
-    )
-    if not match:
-        raise ValueError(f"No se encontró un CREATE TABLE {table} en el fichero SQL")
-    return match.group(0).strip()
-
-
-def _get_live_connection():
-    """Devuelve una conexión MySQL viva, regenerándola si quedó en mal estado."""
+def get_conexion():
+    """Conexión MySQL viva: si se cayó, intenta reconectar."""
     conn = get_mysql()
     if conn is None:
         return None
     try:
-        if not conn.is_connected():
-            conn.reconnect(attempts=3, delay=1)
+        conn.ping(reconnect=True, attempts=3, delay=1)
         return conn
     except Error:
-        # Si quedó un resultado sin leer o se rompió la sesión, cerramos y limpiamos la caché para abrir una conexión limpia.
-        try:
-            conn.close()
-        except Exception:
-            pass
-        get_mysql.clear()
+        get_mysql.clear()  # borra la conexión rota de la caché y abre otra
         return get_mysql()
 
-def _object_exists(
-    conn, schema_view: str, schema_col: str, name_col: str, name: str, extra: str = ""
-) -> bool:
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            f"SELECT COUNT(*) FROM information_schema.{schema_view} "
-            f"WHERE {schema_col} = DATABASE() AND {name_col} = %s{extra}",
-            (name,),
-        )
-        return cur.fetchone()[0] > 0
-    finally:
-        cur.close()
 
-
-def ensure_db_objects() -> bool:
-    """Crea, si faltan, el procedure, la tabla de auditoría y el trigger.
-    """
-    conn = _get_live_connection()
-    if conn is None:
-        return False
-
-    creados = []
-    try:
-        if not _object_exists(
-            conn,
-            "ROUTINES",
-            "ROUTINE_SCHEMA",
-            "ROUTINE_NAME",
-            "sp_analisis_usuario",
-            " AND ROUTINE_TYPE = 'PROCEDURE'",
-        ):
-            cur = conn.cursor()
-            cur.execute(_extract_create(load_sql(PROCEDURE_SQL), "PROCEDURE"))
-            cur.close()
-            creados.append("sp_analisis_usuario")
-
-        trigger_sql = load_sql(TRIGGER_SQL)
-        if not _object_exists(
-            conn, "TABLES", "TABLE_SCHEMA", "TABLE_NAME", "Historial_Precios"
-        ):
-            cur = conn.cursor()
-            cur.execute(_extract_create_table(trigger_sql, "Historial_Precios"))
-            cur.close()
-            creados.append("Historial_Precios")
-
-        if not _object_exists(
-            conn, "TRIGGERS", "TRIGGER_SCHEMA", "TRIGGER_NAME", "trg_auditoria_precio"
-        ):
-            cur = conn.cursor()
-            cur.execute(_extract_create(trigger_sql, "TRIGGER"))
-            cur.close()
-            creados.append("trg_auditoria_precio")
-
-        if creados:
-            conn.commit()
-        return True
-    except (Error, ValueError) as e:
-        conn.rollback()
-        st.error(f"No se pudieron crear los objetos de la BD: {e}")
-        return False
-
-
-def run_query(sql: str, params=None) -> list:
-    conn = _get_live_connection()
+# consultas SQL
+def run_query(sql, params=None):
+    """SELECT → lista de diccionarios."""
+    conn = get_conexion()
     if conn is None:
         return []
-    cur = None
+    cur = conn.cursor(dictionary=True, buffered=True)
     try:
-        cur = conn.cursor(dictionary=True, buffered=True)
         cur.execute(sql, params or ())
-        rows = cur.fetchall()
-        conn.commit()
-        return rows
+        filas = cur.fetchall()
+        conn.commit()  # cierra la transacción para ver siempre datos frescos
+        return filas
     except Error as e:
         st.error(f"Error en consulta: {e}")
         return []
     finally:
-        if cur is not None:
-            cur.close()
+        cur.close()
 
 
-def execute(sql: str, params=None) -> int:
-    conn = _get_live_connection()
+def execute(sql, params=None):
+    """INSERT / UPDATE / DELETE → filas afectadas (-1 si falla)."""
+    conn = get_conexion()
     if conn is None:
         return -1
-    cur = None
+    cur = conn.cursor(buffered=True)
     try:
-        cur = conn.cursor(buffered=True)
         cur.execute(sql, params or ())
         conn.commit()
         return cur.rowcount
@@ -209,121 +113,104 @@ def execute(sql: str, params=None) -> int:
         st.error(f"Error en operación: {e}")
         return -1
     finally:
-        if cur is not None:
-            cur.close()
+        cur.close()
 
 
-def call_procedure(name: str, params: tuple) -> list:
-    conn = _get_live_connection()
+def call_procedure(nombre, params):
+    """Llama a un procedimiento almacenado → lista de diccionarios."""
+    conn = get_conexion()
     if conn is None:
         return []
-    cur = None
+    cur = conn.cursor(dictionary=True, buffered=True)
     try:
-        cur = conn.cursor(dictionary=True, buffered=True)
-        cur.callproc(name, params)
-        out = []
-        for res in cur.stored_results():
-            out.extend(res.fetchall())
+        cur.callproc(nombre, params)
+        filas = []
+        for resultado in cur.stored_results():
+            filas.extend(resultado.fetchall())
         conn.commit()
-        return out
+        return filas
     except Error as e:
-        st.error(f"Error en {name}: {e}")
+        st.error(f"Error en {nombre}: {e}")
         return []
     finally:
-        if cur is not None:
-            cur.close()
+        cur.close()
 
-def dividir_sentencias_sql(sql: str) -> list[str]:
-    sentencias = []
-    actual = []
-    en_simple = False
-    en_doble = False
-    en_linea = False
-    en_bloque = False
-    i = 0
-    n = len(sql)
 
-    while i < n:
-        c = sql[i]
-        sig = sql[i + 1] if i + 1 < n else ""
+def dividir_sentencias_sql(sql):
+    """Parte un script en sentencias separadas por ';' (ignora comentarios
+    y los ';' que estén dentro de textos entre comillas)."""
+    sql = re.sub(r"/\*.*?\*/", "", sql, flags=re.S)  # comentarios /* ... */
+    sql = re.sub(r"(?m)^\s*(--|#).*$", "", sql)  # líneas de comentario
+    partes = re.findall(r"""(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[^;'"])+""", sql)
+    return [p.strip() for p in partes if p.strip()]
 
-        if en_linea:
-            actual.append(c)
-            if c == "\n":
-                en_linea = False
-        elif en_bloque:
-            actual.append(c)
-            if c == "*" and sig == "/":
-                actual.append(sig)
-                en_bloque = False
-                i += 1
-        elif en_simple:
-            actual.append(c)
-            if c == "\\" and sig:
-                actual.append(sig)
-                i += 1
-            elif c == "'":
-                en_simple = False
-        elif en_doble:
-            actual.append(c)
-            if c == "\\" and sig:
-                actual.append(sig)
-                i += 1
-            elif c == '"':
-                en_doble = False
-        else:
-            if (c == "-" and sig == "-") or c == "#":
-                en_linea = True
-                actual.append(c)
-            elif c == "/" and sig == "*":
-                en_bloque = True
-                actual.append(c)
-            elif c == "'":
-                en_simple = True
-                actual.append(c)
-            elif c == '"':
-                en_doble = True
-                actual.append(c)
-            elif c == ";":
-                stmt = "".join(actual).strip()
-                if stmt:
-                    sentencias.append(stmt)
-                actual = []
-            else:
-                actual.append(c)
-        i += 1
 
-    ultimo = "".join(actual).strip()
-    if ultimo:
-        sentencias.append(ultimo)
+def ejecutar_archivo_sql(ruta_relativa):
+    """Ejecuta un .sql del repo sentencia a sentencia (salta los USE)."""
+    conn = get_conexion()
+    if conn is None:
+        raise RuntimeError("No hay conexión disponible con MySQL.")
+    sql = (repo_root / ruta_relativa).read_text(encoding="utf-8-sig")
+    cur = conn.cursor()
+    try:
+        for sentencia in dividir_sentencias_sql(sql):
+            if not sentencia.upper().startswith("USE "):
+                cur.execute(sentencia)
+        conn.commit()
+    except Error:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
 
-    resultado = []
-    for s in sentencias:
-        sin_bloque = re.sub(r"/\*.*?\*/", "", s, flags=re.S)
-        sin_coment = re.sub(r"(?m)(--.*$|#.*$)", "", sin_bloque)
-        if sin_coment.strip():
-            resultado.append(s)
-    return resultado
 
-def cargar_modulo_repo(mod_name: str, *partes_ruta: str):
-    """Carga un módulo .py del repositorio desde su ruta relativa sin repetir código."""
+# ------------------------------------- procedure, tabla de auditoría y trigger
+# Esos .sql usan DELIMITER, así que sacamos solo el CREATE que necesitamos.
+PATRON_PROCEDURE = r"CREATE\s+PROCEDURE.*?\bEND\b(?=\s*(?://|\$\$|;))"
+PATRON_TRIGGER = r"CREATE\s+TRIGGER.*?\bEND\b(?=\s*(?://|\$\$|;))"
+PATRON_TABLA = r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+Historial_Precios\b.*?;"
+
+
+def _extraer(ruta_relativa, patron):
+    texto = (repo_root / ruta_relativa).read_text(encoding="utf-8")
+    return re.search(patron, texto, re.IGNORECASE | re.DOTALL).group(0)
+
+
+def ensure_db_objects():
+    """Crea, si faltan, el procedure, la tabla de auditoría y el trigger."""
+    if get_conexion() is None:
+        return False
+
+    procedures = [f["Name"] for f in run_query("SHOW PROCEDURE STATUS WHERE Db = 'AquaLife'")]
+    tablas = [list(f.values())[0].lower() for f in run_query("SHOW TABLES")]
+    triggers = [f["Trigger"] for f in run_query("SHOW TRIGGERS")]
+
+    try:
+        pendientes = []
+        if "sp_analisis_usuario" not in procedures:
+            pendientes.append(_extraer(PROCEDURE_SQL, PATRON_PROCEDURE))
+        if "historial_precios" not in tablas:
+            pendientes.append(_extraer(TRIGGER_SQL, PATRON_TABLA))
+        if "trg_auditoria_precio" not in triggers:
+            pendientes.append(_extraer(TRIGGER_SQL, PATRON_TRIGGER))
+    except (AttributeError, OSError) as e:
+        st.error(f"No se pudieron leer los objetos de la BD: {e}")
+        return False
+
+    for sentencia in pendientes:
+        if execute(sentencia) == -1:
+            return False
+    return True
+
+
+# ------------------------------------------------- módulos .py del repositorio
+def importar_modulo(nombre):
+    """Importa p. ej. 'nosql.mongo.tarea5'. Devuelve None si no existe."""
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
-
-    if mod_name in sys.modules:
-        return sys.modules[mod_name]
-
-    candidatos = [
-        repo_root.joinpath(*partes_ruta),
-        Path.cwd().joinpath(*partes_ruta),
-        *[p.joinpath(*partes_ruta) for p in Path(__file__).resolve().parents],
-    ]
-    ruta = next((p for p in candidatos if p.is_file()), None)
-    if ruta is None:
-        return None
-
-    spec = importlib.util.spec_from_file_location(mod_name, ruta)
-    modulo = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = modulo
-    spec.loader.exec_module(modulo)
-    return modulo
+    try:
+        return importlib.import_module(nombre)
+    except ModuleNotFoundError as e:
+        if e.name and nombre.startswith(e.name):
+            return None
+        raise

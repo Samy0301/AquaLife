@@ -1,6 +1,6 @@
 import pandas as pd
 import streamlit as st
-from db import _get_live_connection, dividir_sentencias_sql, repo_root
+from db import get_conexion, dividir_sentencias_sql, repo_root
 from ui import aplicar_estilos, render_footer, render_hero, render_sidebar
 
 st.set_page_config(
@@ -36,14 +36,8 @@ if not sql_texto:
     st.warning(f"El archivo `{archivo.name}` está vacío.")
     st.stop()
 
-tab_tabla, tab_sql = st.tabs(["📋 Resultados", "💻 Ver SQL"])
-
-with tab_sql:
-    st.code(sql_texto, language="sql")
-
-
 def ejecutar_script_sql(sql_texto: str) -> list[list[dict]]:
-    conn = _get_live_connection()
+    conn = get_conexion()
     if conn is None:
         return []
 
@@ -68,23 +62,22 @@ except Exception as e:
     st.error(f"Error al ejecutar `{archivo.name}`: {e}")
     st.stop()
 
-with tab_tabla:
-    if not tablas_resultado:
-        st.info("La consulta se ejecutó correctamente, pero no devolvió registros.")
-    else:
-        for idx, filas in enumerate(tablas_resultado, start=1):
-            if len(tablas_resultado) > 1:
-                st.subheader(f"Resultado #{idx}")
 
-            df = pd.DataFrame(filas)
-            csv = df.to_csv(index=False).encode("utf-8-sig")
-            st.download_button(
-                label=f"⬇️ Descargar CSV{f' (#{idx})' if len(tablas_resultado) > 1 else ''}",
-                data=csv,
-                file_name=f"{archivo.stem}{f'_{idx}' if len(tablas_resultado) > 1 else ''}.csv",
-                mime="text/csv",
-                key=f"dl_{archivo.stem}_{idx}",
-            )
-            st.dataframe(df, hide_index=True)
+if not tablas_resultado:
+    st.info("La consulta se ejecutó correctamente, pero no devolvió registros.")
+else:
+    for idx, filas in enumerate(tablas_resultado, start=1):
+        if len(tablas_resultado) > 1:
+            st.subheader(f"Resultado #{idx}")
+        df = pd.DataFrame(filas)
+        csv = df.to_csv(index=False).encode("utf-8-sig")
+        st.download_button(
+            label=f"⬇️ Descargar CSV{f' (#{idx})' if len(tablas_resultado) > 1 else ''}",
+            data=csv,
+            file_name=f"{archivo.stem}{f'_{idx}' if len(tablas_resultado) > 1 else ''}.csv",
+            mime="text/csv",
+            key=f"dl_{archivo.stem}_{idx}",
+        )
+        st.dataframe(df, hide_index=True)
 
 render_footer()

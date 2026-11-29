@@ -67,6 +67,63 @@ BASE_CSS = """
     }
 """
 
+IG_CSS = """
+    .ig-post-header {
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.2);
+        border-radius: 14px;
+        padding: 0.95rem 1.2rem;
+        margin-bottom: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+    }
+    .ig-avatar {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #0b4f6c, #17bebb);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.82rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ig-avatar-sm {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #1481ba, #17bebb);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.72rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .ig-comment {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.7rem;
+        padding: 0.45rem 0.2rem;
+    }
+    .ig-reply-wrap {
+        border-left: 2px solid rgba(128, 128, 128, 0.28);
+        padding-left: 0.9rem;
+    }
+    .ig-text {
+        font-size: 0.95rem;
+        line-height: 1.42;
+        margin: 0;
+    }
+    .ig-mention {
+        color: #1481ba;
+        font-weight: 600;
+    }
+"""
 
 def aplicar_estilos(extra_css: str = "") -> None:
     st.markdown(f"<style>{BASE_CSS}\n{extra_css}</style>", unsafe_allow_html=True)
@@ -82,6 +139,14 @@ def render_hero(titulo: str, subtitulo: str, badge: str | None = None) -> None:
             <p class="hero-subtitle">{subtitulo}</p>
         </div>
         """,
+        unsafe_allow_html=True,
+    )
+
+
+def tarjeta(titulo: str, contenido_html: str) -> None:
+    """Tarjeta con el estilo 'module-card'. El contenido es HTML ya armado."""
+    st.markdown(
+        f'<div class="module-card"><h4>{titulo}</h4>{contenido_html}</div>',
         unsafe_allow_html=True,
     )
 
