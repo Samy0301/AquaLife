@@ -28,7 +28,7 @@ FROM (SELECT c.IDUV AS id_vendedor,
     FROM Compra c
     WHERE c.Puntuacion IS NOT NULL
     GROUP BY c.IDUV
-    HAVING COUNT(c.Puntuacion)>=5 AND SUM(c.Puntuacion IN (2,3,4))/COUNT(c.Puntuacion)<0.3 AND SUM(c.Puntuacion=1)>0 AND SUM(c.Puntuacion=5)>0) v
+    HAVING COUNT(c.Puntuacion)>=5 AND SUM(c.Puntuacion IN (2,3,4))/COUNT(c.Puntuacion)>0.3 AND SUM(c.Puntuacion=1)>0 AND SUM(c.Puntuacion=5)>0) v
 JOIN Usuario u ON v.id_vendedor=u.IDU
 ORDER BY v.indice_polarizacion DESC;
 
@@ -41,7 +41,7 @@ FROM (SELECT c.IDUV AS id_vendedor,
     FROM Compra c
     JOIN (SELECT IDUC, COUNT(DISTINCT IDUV) AS cantidad_vendedores FROM Compra GROUP BY IDUC) vendedores_por_comprador ON vendedores_por_comprador.IDUC=c.IDUC
     GROUP BY c.IDUV
-    HAVING COUNT(DISTINCT CASE WHEN vendedores_por_comprador.cantidad_vendedores=1 THEN c.IDUC END)/COUNT(DISTINCT c.IDUC)>=0.5) v
+    HAVING COUNT(DISTINCT CASE WHEN vendedores_por_comprador.cantidad_vendedores=1 THEN c.IDUC END)/COUNT(DISTINCT c.IDUC)>=0.05) v
 JOIN Usuario u ON v.id_vendedor=u.IDU
 ORDER BY v.proporcion_exclusivos DESC;
 
@@ -59,7 +59,7 @@ FROM (SELECT a.IDUV AS id_vendedor, a.IDProd AS id_producto,
         FROM Compra) precios_ordenados
         WHERE fila IN (FLOOR((total_precios+1)/2), FLOOR((total_precios+2)/2))
         GROUP BY IDProd) m ON m.IDProd=a.IDProd
-    WHERE ABS((a.precio_medio_vendedor-m.mediana_precio)/m.mediana_precio)>0.3) v
+    WHERE ABS((a.precio_medio_vendedor-m.mediana_precio)/m.mediana_precio)>0.03) v
 JOIN Usuario u ON v.id_vendedor=u.IDU
 JOIN Producto pr ON v.id_producto=pr.IDProd
 ORDER BY ABS(v.desviacion_porcentual) DESC;
@@ -94,7 +94,7 @@ LEFT JOIN(SELECT IDUV,
         JOIN Producto pr ON a.IDProd=pr.IDProd) variaciones
     GROUP BY IDUV) var ON var.IDUV=u.IDU
 LEFT JOIN(SELECT IDUV,polarizacion,
-            CASE WHEN polarizacion>0.3 THEN CONCAT('Calificaciones polarizadas (índice ',ROUND(polarizacion,2),')') END AS evid_pol
+            CASE WHEN polarizacion<0.3 THEN CONCAT('Calificaciones polarizadas (índice ',ROUND(polarizacion,2),')') END AS evid_pol
     FROM(SELECT c.IDUV,
         2*LEAST(SUM(c.Puntuacion=1),SUM(c.Puntuacion=5))/ COUNT(c.Puntuacion) AS polarizacion
         FROM Compra c
@@ -102,7 +102,7 @@ LEFT JOIN(SELECT IDUV,polarizacion,
         GROUP BY c.IDUV
         HAVING COUNT(c.Puntuacion)>=5) polarizaciones) pol ON pol.IDUV=u.IDU
 LEFT JOIN(SELECT IDUV,proporcion_exclusivos,
-            CASE WHEN proporcion_exclusivos>=0.5 THEN CONCAT('Compradores exclusivos: ',ROUND(proporcion_exclusivos*100,0),'%') END AS evid_exc
+            CASE WHEN proporcion_exclusivos>=0.05 THEN CONCAT('Compradores exclusivos: ',ROUND(proporcion_exclusivos*100,0),'%') END AS evid_exc
     FROM(SELECT c.IDUV,
         COUNT(DISTINCT CASE WHEN vendedores_por_comprador.cantidad_vendedores=1 THEN c.IDUC END)/ COUNT(DISTINCT c.IDUC) AS proporcion_exclusivos
         FROM Compra c
@@ -111,7 +111,7 @@ LEFT JOIN(SELECT IDUV,proporcion_exclusivos,
         GROUP BY c.IDUV) exclusivos) exc ON exc.IDUV=u.IDU
 LEFT JOIN(SELECT IDUV,
         MAX(ABS(desviacion)) AS desviacion_maxima,
-        CONCAT('Precio medio con una desviación del ',ROUND(MAX(CASE WHEN ABS(desviacion)>0.3 THEN ABS(desviacion) END)*100,0),'% respecto a la mediana de la especie') AS evid_desv
+        CONCAT('Precio medio con una desviación del ',ROUND(MAX(CASE WHEN ABS(desviacion)>0.03 THEN ABS(desviacion) END)*100,0),'% respecto a la mediana de la especie') AS evid_desv
     FROM(SELECT a.IDUV,a.IDProd,
         (a.precio_medio-mediana.mediana_precio)/ mediana.mediana_precio AS desviacion
         FROM(SELECT c.IDUV,c.IDProd,AVG(c.Precio) AS precio_medio
